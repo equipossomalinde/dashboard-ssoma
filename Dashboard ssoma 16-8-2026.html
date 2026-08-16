@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard SSOMA · Linde High Lift Chile</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<style>
+  :root{
+    --lmh-red:#AA0020; --lmh-red-dk:#7E0018;
+    --forklift:#CB5023; --lmh-blue:#00558C; --lmh-blue-72:#468CC4;
+    --turquoise:#25A3BA; --green:#77B342; --yellow:#FFC72C;
+    --grey-dk:#6B6B6B; --grey-md:#A1A1A1; --grey-lt:#D2D2D2; --grey-pale:#E9E9E9;
+    --bg:#F4F4F4; --card:#FFFFFF; --ink:#1E1E1E; --muted:#6B6B6B; --line:#E0E0E0;
+    --ok:#77B342; --warn:#E0A400; --bad:#AA0020;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+
+  header{background:linear-gradient(120deg,var(--lmh-red-dk) 0%,var(--lmh-red) 55%,#C40025 100%);color:#fff;padding:18px 28px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:column;gap:2px}
+  .brand h1{font-size:20px;font-weight:600;letter-spacing:.3px}
+  .brand .tag{font-size:11px;text-transform:uppercase;letter-spacing:2px;opacity:.8}
+  .hd-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .period{font-size:13px;background:rgba(255,255,255,.15);padding:6px 14px;border-radius:20px}
+  .src-badge{font-size:11px;padding:5px 12px;border-radius:20px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+  .src-badge.live{background:rgba(119,179,66,.3);color:#D8F0BE}
+  .src-badge.fallback{background:rgba(255,199,44,.28);color:#FFE9A8}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  button{cursor:pointer;font-family:inherit}
+  .btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;padding:7px 14px;border-radius:8px;font-size:12.5px;transition:background .15s}
+  .btn:hover{background:rgba(255,255,255,.28)}
+  .btn.word{background:#fff;color:var(--lmh-red);border:none;font-weight:600}
+  .btn.word:hover{background:var(--grey-pale)}
+  .last-upd{font-size:11px;opacity:.7}
+
+  main{max-width:1340px;margin:0 auto;padding:22px 28px 60px}
+
+  .scoreboard{background:#1E1E1E;border-radius:14px;border-top:5px solid var(--lmh-red);color:#fff;padding:22px 26px;display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;margin-bottom:22px;position:relative;overflow:hidden}
+  .scoreboard::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent 0 26px,rgba(255,199,44,.05) 26px 52px)}
+  .sb-main{position:relative;text-align:center;padding-right:26px;border-right:1px solid rgba(255,255,255,.15)}
+  .sb-main .big{font-size:74px;font-weight:800;line-height:1;color:var(--green);font-variant-numeric:tabular-nums;text-shadow:0 0 34px rgba(119,179,66,.4)}
+  .sb-main .big.nonzero{color:#FF6A5A;text-shadow:0 0 34px rgba(203,80,35,.4)}
+  .sb-main .lbl{font-size:11px;text-transform:uppercase;letter-spacing:2.5px;opacity:.75;margin-top:6px}
+  .sb-grid{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
+  .sb-item .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .sb-item .k{font-size:10.5px;text-transform:uppercase;letter-spacing:1.4px;opacity:.6;margin-top:2px}
+  .sb-item .cmp{font-size:11px;margin-top:3px;color:var(--grey-md)}
+
+  h2.sec{font-size:12px;text-transform:uppercase;letter-spacing:2.2px;color:var(--lmh-red);margin:26px 0 12px;display:flex;align-items:center;gap:10px;font-weight:700}
+  h2.sec::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--lmh-red) 0,var(--grey-pale) 120px)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
+  .card{background:var(--card);border-radius:10px;padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--grey-lt)}
+  .card.c-ok{border-left-color:var(--green)}
+  .card.c-warn{border-left-color:var(--yellow)}
+  .card.c-bad{border-left-color:var(--lmh-red)}
+  .card .name{font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.3;min-height:30px}
+  .card .val{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;color:#1E1E1E}
+  .card .sub{font-size:11.5px;color:var(--muted);margin-top:7px}
+  .v-ok{color:#5D9130!important}.v-warn{color:#B98800!important}.v-bad{color:var(--lmh-red)!important}
+
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .panel h3{font-size:13.5px;font-weight:600;margin-bottom:12px;color:#1E1E1E;padding-left:10px;border-left:3px solid var(--lmh-red)}
+  .panel .ch{position:relative;height:290px}
+  .panel .ch.sm{height:240px}
+
+  /* ---------- mapa de Chile ---------- */
+  .map-wrap{display:grid;grid-template-columns:340px 1fr;gap:16px}
+  .map-panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;justify-content:center}
+  .map-panel svg{max-height:560px;width:100%}
+  .chile-shape{fill:#EDEDED;stroke:var(--grey-lt);stroke-width:1}
+  .mk{cursor:pointer}
+  .mk circle.pt{fill:var(--lmh-red);stroke:#fff;stroke-width:2;transition:r .15s}
+  .mk.active circle.pt{fill:var(--lmh-blue)}
+  .mk circle.halo{fill:var(--lmh-red);opacity:.18}
+  .mk.active circle.halo{fill:var(--lmh-blue);opacity:.22}
+  .mk text{font-size:13px;font-weight:600;fill:#1E1E1E}
+  .mk text.n{font-size:10.5px;font-weight:400;fill:var(--muted)}
+  .mk polyline{stroke:var(--grey-lt);stroke-width:1;fill:none}
+  .mk:hover polyline,.mk.active polyline{stroke:var(--grey-md)}
+  .detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .detail h3{font-size:16px;font-weight:700;color:var(--lmh-red);margin-bottom:2px}
+  .detail .hint{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+  .d-item{background:#FAFAFA;border:1px solid var(--grey-pale);border-radius:8px;padding:10px 12px}
+  .d-item .dv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .d-item .dk{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:2px;line-height:1.3}
+  .d-empty{color:var(--grey-md);font-style:italic;padding:30px 0;text-align:center}
+
+  .hitos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+  .hito-row{display:grid;grid-template-columns:130px 1fr;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .hito-row:last-child{border-bottom:none}
+  .hito-row .suc{font-weight:600;color:var(--lmh-blue);font-size:12px}
+  .hito-row .txt{color:var(--ink);line-height:1.45}
+  .hito-row .txt.empty{color:var(--grey-md);font-style:italic}
+
+  #err{display:none;background:#FBEDEA;border:1px solid #E8C2BB;color:#8C3A34;border-radius:10px;padding:16px 20px;margin-bottom:20px;font-size:13px;line-height:1.6}
+  footer{text-align:center;color:var(--muted);font-size:11.5px;padding:10px 0 30px}
+  @media(max-width:900px){
+    .map-wrap{grid-template-columns:1fr}
+    .map-panel svg{max-height:420px}
+  }
+  @media(max-width:760px){
+    .scoreboard{grid-template-columns:1fr}
+    .sb-main{border-right:none;border-bottom:1px solid rgba(255,255,255,.15);padding:0 0 18px}
+    main{padding:16px 14px 50px}
+    .grid2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Linde High Lift Chile S.A.</h1>
+    <span class="tag">SSOMA · Consolidado Nacional</span>
+  </div>
+  <div class="hd-right">
+    <span class="period" id="period">—</span>
+    <span class="src-badge fallback" id="srcBadge"><span class="dot"></span><span id="srcTxt">Cargando…</span></span>
+    <span class="last-upd" id="lastUpd"></span>
+    <button class="btn word" onclick="genWord()">⬇ Informe Word</button>
+    <button class="btn" onclick="loadAll()">↻ Actualizar</button>
+  </div>
+</header>
+
+<main>
+  <div id="err"></div>
+
+  <div class="scoreboard">
+    <div class="sb-main">
+      <div class="big" id="sbAcc">—</div>
+      <div class="lbl">Accidentes CTP + STP · 2026</div>
+    </div>
+    <div class="sb-grid" id="sbGrid"></div>
+  </div>
+
+  <h2 class="sec">Resumen nacional por sucursal</h2>
+  <div class="map-wrap">
+    <div class="map-panel"><svg id="chileMap" viewBox="0 0 330 645" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="detail">
+      <h3 id="dName">Sucursales Linde High Lift Chile</h3>
+      <div class="hint" id="dHint">Pasa el cursor sobre una sucursal en el mapa para ver su detalle</div>
+      <div class="d-grid" id="dGrid"><div class="d-empty">Selecciona una sucursal</div></div>
+    </div>
+  </div>
+
+  <h2 class="sec">Indicadores del programa</h2>
+  <div class="cards" id="kpiCards"></div>
+
+  <h2 class="sec">Desempeño por sucursal</h2>
+  <div class="grid2">
+    <div class="panel"><h3>Incidentes reportados por sucursal · 2026 vs 2025</h3><div class="ch"><canvas id="chIncid"></canvas></div></div>
+    <div class="panel"><h3>HH de capacitación vs target por sucursal</h3><div class="ch"><canvas id="chCapac"></canvas></div></div>
+    <div class="panel"><h3>% cumplimiento actividades de liderazgo</h3><div class="ch"><canvas id="chLider"></canvas></div></div>
+    <div class="panel"><h3>Gestión de residuos por sucursal (TON)</h3><div class="ch"><canvas id="chResid"></canvas></div></div>
+  </div>
+
+  <h2 class="sec">Evolución histórica</h2>
+  <div class="grid2">
+    <div class="panel"><h3>Tasas de siniestralidad 2021 – 2026</h3><div class="ch"><canvas id="chTasas"></canvas></div></div>
+    <div class="panel"><h3>Accidentes CTP / STP y días perdidos por año</h3><div class="ch"><canvas id="chAccHist"></canvas></div></div>
+  </div>
+
+  <h2 class="sec">Análisis de siniestralidad · accidentes acumulados</h2>
+  <div class="grid4" id="sinPanels"></div>
+
+  <h2 class="sec">Gestión del mes</h2>
+  <div class="hitos-grid">
+    <div class="panel"><h3 id="hitosTitle">Hitos relevantes del mes</h3><div id="hitosList"></div></div>
+    <div class="panel"><h3>Foco de atención próximo mes</h3><div id="focoList"></div></div>
+  </div>
+
+  <footer>Linde High Lift Chile S.A. · Consolidado Nacional SSOMA · Actualización automática cada 5 minutos · <b>v8</b></footer>
+</main>
+
+<script>
+/* ================= CONFIGURACIÓN (interna) ================= */
+/* ID del documento de Google Sheets (de la URL de edición: /spreadsheets/d/ID/edit).
+   Requiere compartir la planilla como "Cualquier persona con el enlace: Lector".
+   Es la vía de conexión más confiable (endpoint gviz, con CORS correcto). */
+/* API de datos (aplicación web de Apps Script pegada a la planilla) */
+const API_URL = "https://script.google.com/macros/s/AKfycbySuLdVkuqrsJibrIjGfiQ2hF9yL4XC_M1ywZjQghNNBFDMeSuL0wHujzP-QNofsALt/exec";
+const SHEET_ID = "1bK6lClJLqaIIlABxUTX75wfvz0tmtKCY";
+const GID_KPI = "1136279176";
+const GID_SIN = "265184660";
+const URL_KPI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_U6yraPRyyHoMSszAWn4Liv3CqLO54DdDo6uCVEFo4GfxMntdNC-T6uW5PLsZDA/pub?gid="+GID_KPI+"&single=true&output=csv";
+const URL_SIN = "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_U6yraPRyyHoMSszAWn4Liv3CqLO54DdDo6uCVEFo4GfxMntdNC-T6uW5PLsZDA/pub?gid="+GID_SIN+"&single=true&output=csv";
+
+const SUC_CODES = {PMO:"Puerto Montt", CCP:"Concepción", ANF:"Antofagasta", CCO:"Curicó", SCL:"Santiago", MTZ:"Matriz"};
+const BRANCHES = [
+  {name:"Antofagasta",  code:"ANF", aliases:["antofagasta"],            lat:23.65, lon:-70.40},
+  {name:"Santiago",     code:"SCL", aliases:["santiago"],               lat:33.45, lon:-70.65},
+  {name:"Matriz",       code:"MTZ", aliases:["matriz"],                 lat:33.45, lon:-70.65, offset:1},
+  {name:"Curicó",       code:"CCO", aliases:["curico"],                 lat:34.98, lon:-71.24},
+  {name:"Concepción",   code:"CCP", aliases:["concepcion"],             lat:36.82, lon:-73.05},
+  {name:"Puerto Montt", code:"PMO", aliases:["puerto montt","pto montt"], lat:41.47, lon:-72.94},
+];
+const C = {red:"#AA0020", forklift:"#CB5023", blue:"#00558C", blue72:"#468CC4", turq:"#25A3BA", green:"#77B342", yellow:"#FFC72C", greyLt:"#D2D2D2", ink:"#1E1E1E"};
+const PALETTE = [C.blue, C.turq, C.green, C.yellow, C.forklift, C.red];
+
+/* Si Chart.js no carga (ej: red bloquea el CDN), el resto del dashboard debe funcionar igual */
+let CHARTS_OK=true;
+try{
+  Chart.register(ChartDataLabels);
+  Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+  Chart.defaults.color = "#6B6B6B";
+  Chart.defaults.set('plugins.datalabels', {display:false});
+}catch(e){ CHARTS_OK=false; }
+/* Cualquier error inesperado se muestra en pantalla en vez de dejar el dashboard colgado */
+window.addEventListener("error",ev=>{
+  const err=document.getElementById("err");
+  if(err){ err.innerHTML="<b>Error interno:<\/b> "+(ev.message||ev.error||"desconocido"); err.style.display="block"; }
+});
+document.addEventListener("DOMContentLoaded",()=>{
+  const t=document.getElementById("srcTxt");
+  if(t&&t.textContent==="Cargando…") t.textContent="Conectando…";
+});
+
+/* ---------- utilidades ---------- */
+function norm(s){return String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+function parseNum(v){
+  if(v===null||v===undefined) return null;
+  let s=String(v).trim(); if(!s) return null;
+  const pct=s.includes("%"); s=s.replace(/[%\s$]/g,"");
+  if(s.includes(",")&&s.includes(".")){ if(s.lastIndexOf(",")>s.lastIndexOf(".")) s=s.replace(/\./g,"").replace(",","."); else s=s.replace(/,/g,""); }
+  else if(s.includes(",")){ const p=s.split(","); if(p.length===2&&p[1].length!==3) s=s.replace(",","."); else s=s.replace(/,/g,""); }
+  const n=parseFloat(s); if(isNaN(n)) return null;
+  return pct? n/100 : n;
+}
+function asPct(v){ if(v===null||v===undefined) return null; return v<=3 ? v*100 : v; }
+function fmt(n,d=0){ return n===null||n===undefined ? "—" : n.toLocaleString("es-CL",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtLbl(n){ // etiqueta compacta para datalabels
+  if(n===null||n===undefined) return "";
+  if(Math.abs(n)>=1000) return n.toLocaleString("es-CL",{maximumFractionDigits:0});
+  return Number.isInteger(n)? String(n) : n.toLocaleString("es-CL",{maximumFractionDigits:1});
+}
+function parseCSV(text){
+  const rows=[]; let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else{ if(c==='"')q=true; else if(c===","){row.push(cur);cur="";} else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";} else if(c!=="\r") cur+=c; }
+  }
+  if(cur||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+
+/* ---------- parser hoja KPI Nacional ---------- */
+const SECTIONS = [
+  {key:"programa",   match:"programa ssoma"},
+  {key:"liderazgo",  match:"actividades de liderazgo"},
+  {key:"incidentes", match:"reportabilidad de incidentes"},
+  {key:"capacit",    match:"capacitaciones"},
+  {key:"visitas",    match:"visitas ssoma"},
+  {key:"vigilancia", match:"vigilancia ambiente"},
+  {key:"inspec",     match:"inspecciones ssoma"},
+  {key:"acredit",    match:"acreditaciones"},
+  {key:"residuos",   match:"gestion residuos"},
+  {key:"siniestro",  match:"siniestralidad 20"},
+  {key:"vehiculos",  match:"siniestralidad veh"},
+];
+function parseKpiSheet(rows){
+  const found={}; const headerIdx=[];
+  rows.forEach((r,i)=>{ const t=norm(r[1]); SECTIONS.forEach(sec=>{ if(t.startsWith(sec.match)&&!found[sec.key]){found[sec.key]=i; headerIdx.push(i);} }); });
+  const hitos={mes:[],foco:[],mesTitle:""};
+  rows.forEach((r,i)=>{
+    const t=norm(r[1]);
+    if(t.startsWith("hitos relevantes")){ hitos.mesTitle=r[1]; hitos._mesRow=i; }
+    if(t.startsWith("foco")) hitos._focoRow=i;
+  });
+  function readSection(startRow){
+    const header=rows[startRow].map(c=>String(c??"").trim());
+    const data={title:header[1],cols:header.slice(2),rows:{}};
+    for(let i=startRow+1;i<Math.min(startRow+12,rows.length);i++){
+      if(headerIdx.includes(i)) break;
+      const label=String(rows[i][1]??"").trim();
+      if(!label) continue;
+      if(norm(label).startsWith("hitos")||norm(label).startsWith("foco")) break;
+      data.rows[norm(label)]={label, vals: rows[i].slice(2).map(parseNum)};
+    }
+    return data;
+  }
+  const out={};
+  for(const sec of SECTIONS){ if(found[sec.key]!==undefined) out[sec.key]=readSection(found[sec.key]); }
+  function readHitos(startRow){
+    const list=[];
+    for(let i=startRow+1;i<Math.min(startRow+8,rows.length);i++){
+      const code=String(rows[i][1]??"").trim();
+      if(!code||code.length>5) break;
+      const txt=rows[i].slice(2).map(c=>String(c??"").trim()).filter(Boolean).join(" · ");
+      list.push({code,txt});
+    }
+    return list;
+  }
+  if(hitos._mesRow!==undefined) hitos.mes=readHitos(hitos._mesRow);
+  if(hitos._focoRow!==undefined) hitos.foco=readHitos(hitos._focoRow);
+  out.hitos=hitos;
+  return out;
+}
+function parseSinSheet(rows){
+  const tables=[]; let cur=null;
+  const heads=["parte del cuerpo","lugar de ocurrencia","antiguedad","cargo de la persona"];
+  rows.forEach(r=>{
+    const t=norm(r[1]);
+    if(heads.some(h=>t.startsWith(h))){ cur={title:String(r[1]).trim(),items:[]}; tables.push(cur); return; }
+    if(cur){
+      const label=String(r[1]??"").trim();
+      if(!label) return;
+      if(norm(label)==="total"){ cur=null; return; }
+      const n=parseNum(r[2]);
+      if(n!==null) cur.items.push({label,value:n});
+    }
+  });
+  return tables;
+}
+
+/* ---------- helpers ---------- */
+function rowByLabel(sec,frag){
+  if(!sec) return null;
+  const k=Object.keys(sec.rows).find(k=>k.includes(norm(frag)));
+  return k? sec.rows[k] : null;
+}
+function branchCols(sec){
+  const out=[];
+  for(const c of sec.cols){
+    const n=norm(c);
+    if(!c) continue;
+    if(n.startsWith("total")||/^20\d\d/.test(n)||n.includes("matriz")||n.startsWith("%")) break;
+    out.push(c);
+  }
+  return out;
+}
+function idxOf(sec,frag){ return sec.cols.findIndex(c=>norm(c).includes(norm(frag))); }
+function totalIdx(sec){ const i=idxOf(sec,"total 2026"); return i>=0? i : idxOf(sec,"2026"); }
+function branchIdx(sec,branch){
+  if(!sec) return -1;
+  return sec.cols.findIndex(c=>{ const n=norm(c); return branch.aliases.some(a=>n===a||n.startsWith(a)); });
+}
+function branchVal(sec,rowFrag,branch){
+  const r=rowByLabel(sec,rowFrag); if(!r) return null;
+  const i=branchIdx(sec,branch); return i>=0? r.vals[i] : null;
+}
+function yearSeries(sec,rowFrag){
+  const row=rowByLabel(sec,rowFrag); if(!row) return null;
+  const years=[],vals=[];
+  sec.cols.forEach((c,i)=>{
+    const n=norm(c); const m=n.match(/(20\d\d)/);
+    if(m){ years.push(m[1]); vals.push(row.vals[i]); }
+  });
+  const seen={},pairs=[];
+  years.forEach((y,i)=>{ if(!(y in seen)){seen[y]=1;pairs.push([y,vals[i]]);} });
+  pairs.sort((a,b)=>a[0]-b[0]);
+  return {years:pairs.map(p=>p[0]), vals:pairs.map(p=>p[1])};
+}
+
+/* ---------- render ---------- */
+let charts={};
+let DATA={kpi:null,sin:null,mes:""};
+function makeChart(id,cfg){
+  if(!CHARTS_OK) return;
+  try{
+    if(charts[id]) charts[id].destroy();
+    charts[id]=new Chart(document.getElementById(id),cfg);
+  }catch(e){ console.error("Gráfico "+id+":",e); }
+}
+/* datalabels presets */
+const DL_BAR = {display:true,anchor:"end",align:"end",offset:-2,clamp:true,color:"#1E1E1E",font:{size:10,weight:"600"},formatter:fmtLbl};
+const DL_LINE= {display:true,align:"top",offset:4,color:"#1E1E1E",font:{size:10,weight:"600"},formatter:fmtLbl};
+const DL_DONUT={display:true,color:"#fff",font:{size:12,weight:"700"},formatter:fmtLbl};
+
+function render(kpi,sin,src){
+  DATA.kpi=kpi; DATA.sin=sin;
+  const badge=document.getElementById("srcBadge"), txt=document.getElementById("srcTxt");
+  badge.className="src-badge "+(src==="live"?"live":"fallback");
+  txt.textContent = src==="live" ? "En vivo" : "Sin conexión";
+  document.getElementById("lastUpd").textContent="Actualizado "+new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
+
+  const mt=kpi.hitos?.mesTitle||"";
+  const mes=mt.replace(/hitos relevantes\s*(mes)?/i,"").trim();
+  DATA.mes = mes? mes.charAt(0).toUpperCase()+mes.slice(1) : "";
+  document.getElementById("period").textContent = (DATA.mes||"") + " 2026";
+  document.getElementById("hitosTitle").textContent = mt || "Hitos relevantes del mes";
+
+  /* --- scoreboard --- */
+  const S=kpi.siniestro;
+  const iTotal = S? totalIdx(S) : -1;
+  function sVal(frag){ const r=rowByLabel(S,frag); return r&&iTotal>=0? r.vals[iTotal] : null; }
+  const ctp=sVal("accidentes ctp"), stp=sVal("accidentes stp"), dias=sVal("dias perdidos");
+  const accTot=(ctp??0)+(stp??0);
+  const big=document.getElementById("sbAcc");
+  big.textContent=fmt(accTot); big.className="big"+(accTot>0?" nonzero":"");
+  const hist=yearSeries(S,"accidentes ctp");
+  const prevCtp = hist && hist.years.includes("2025") ? hist.vals[hist.years.indexOf("2025")] : null;
+  const sb=[
+    {k:"Accidentes CTP",v:fmt(ctp),cmp:prevCtp!==null?`2025: ${fmt(prevCtp)}`:""},
+    {k:"Accidentes STP",v:fmt(stp)},
+    {k:"Días perdidos",v:fmt(dias)},
+    {k:"Tasa accidentalidad",v:fmt(sVal("tasa de accidentalidad"),2)},
+    {k:"Tasa frecuencia",v:fmt(sVal("tasa de frecuencia"),2)},
+    {k:"Tasa gravedad",v:fmt(sVal("tasa de gravedad"),2)},
+  ];
+  document.getElementById("sbGrid").innerHTML=sb.map(x=>`<div class="sb-item"><div class="v">${x.v}<\/div><div class="k">${x.k}<\/div>${x.cmp?`<div class="cmp">${x.cmp}<\/div>`:""}<\/div>`).join("");
+
+  renderMap();
+
+  /* --- KPI cards --- */
+  const cards=[];
+  function cardPct(sec,rowFrag,name,targetPct=100){
+    if(!sec) return;
+    const r=rowByLabel(sec,rowFrag); if(!r) return;
+    const v=asPct(r.vals[totalIdx(sec)]);
+    if(v===null) return;
+    const cls=v>=targetPct?"ok":(v>=targetPct*0.9?"warn":"bad");
+    cards.push({name,val:fmt(v,1)+"%",sub:`Target ${targetPct}% · nacional`,cls});
+  }
+  cardPct(kpi.programa,"cumplimiento programa","Cumplimiento Programa SSOMA");
+  cardPct(kpi.liderazgo,"% de cumplimiento","Actividades de liderazgo");
+  cardPct(kpi.visitas,"% de cumplimiento","Visitas SSOMA a clientes");
+  cardPct(kpi.vigilancia,"promedio cumplimiento","Vigilancia ambiente y salud");
+  cardPct(kpi.inspec,"resultados de inspec","Inspecciones SSOMA");
+  if(kpi.incidentes){
+    const r=rowByLabel(kpi.incidentes,"incidentes reportados 2026");
+    const iT=idxOf(kpi.incidentes,"total 2026"), i25=idxOf(kpi.incidentes,"2025");
+    if(r) cards.push({name:"Incidentes reportados 2026",val:fmt(r.vals[iT]),sub:i25>=0?`Año completo 2025: ${fmt(r.vals[i25])}`:"",cls:"ok"});
+  }
+  if(kpi.capacit){
+    const r=rowByLabel(kpi.capacit,"hh capacit");
+    const t=rowByLabel(kpi.capacit,"target");
+    const iT=idxOf(kpi.capacit,"total 2026");
+    if(r&&iT>=0){
+      const v=r.vals[iT], tv=t? t.vals[iT]:null;
+      const pct=tv? v/tv*100:null;
+      cards.push({name:"HH de capacitación 2026",val:fmt(v),sub:tv?`Target: ${fmt(tv)} HH (${fmt(pct,0)}%)`:"",cls:pct===null?"ok":(pct>=100?"ok":pct>=80?"warn":"bad")});
+    }
+  }
+  if(kpi.acredit){
+    const r=rowByLabel(kpi.acredit,"acreditadas 2026");
+    const iT=idxOf(kpi.acredit,"total 2026");
+    if(r&&iT>=0) cards.push({name:"Personas acreditadas 2026",val:fmt(r.vals[iT]),sub:"Certificación laboral",cls:"ok"});
+  }
+  if(kpi.vehiculos){
+    const r=rowByLabel(kpi.vehiculos,"siniestros vehiculos");
+    const iT=idxOf(kpi.vehiculos,"total 2026"), i25=idxOf(kpi.vehiculos,"2025");
+    if(r&&iT>=0){
+      const v=r.vals[iT], p=i25>=0?r.vals[i25]:null;
+      cards.push({name:"Siniestros de vehículos 2026",val:fmt(v),sub:p!==null?`2025: ${fmt(p)}`:"",cls:v===0?"ok":v<=(p??99)/2?"warn":"bad"});
+    }
+  }
+  if(kpi.residuos){
+    const r=rowByLabel(kpi.residuos,"cantidad generada");
+    const iT=idxOf(kpi.residuos,"total 2026");
+    if(r&&iT>=0) cards.push({name:"Residuos generados 2026",val:fmt(r.vals[iT],1)+" TON",sub:"Acumulado nacional",cls:"ok"});
+  }
+  document.getElementById("kpiCards").innerHTML=cards.map(c=>`
+    <div class="card c-${c.cls}">
+      <div class="name">${c.name}<\/div>
+      <div class="val v-${c.cls}">${c.val}<\/div>
+      <div class="sub">${c.sub||""}<\/div>
+    <\/div>`).join("");
+
+  /* --- charts por sucursal --- */
+  const commonOpts={responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{position:"bottom",labels:{boxWidth:12,font:{size:11}}}}};
+
+  if(kpi.incidentes){
+    const br=branchCols(kpi.incidentes);
+    const r26=rowByLabel(kpi.incidentes,"incidentes reportados 2026");
+    const r25=rowByLabel(kpi.incidentes,"reportados  2025")||rowByLabel(kpi.incidentes,"reportados 2025");
+    makeChart("chIncid",{type:"bar",data:{labels:br,datasets:[
+      {label:"2026 (a la fecha)",data:br.map((_,i)=>r26?.vals[i]),backgroundColor:C.red,borderRadius:4,datalabels:DL_BAR},
+      {label:"2025 (año completo)",data:br.map((_,i)=>r25?.vals[i]),backgroundColor:C.greyLt,borderRadius:4,datalabels:DL_BAR}
+    ]},options:commonOpts});
+  }
+  if(kpi.capacit){
+    const br=branchCols(kpi.capacit);
+    const r=rowByLabel(kpi.capacit,"hh capacit");
+    const t=rowByLabel(kpi.capacit,"target");
+    makeChart("chCapac",{type:"bar",data:{labels:br,datasets:[
+      {label:"HH 2026",data:br.map((_,i)=>r?.vals[i]),backgroundColor:C.blue,borderRadius:4,datalabels:DL_BAR},
+      {label:"Target",data:br.map((_,i)=>t?.vals[i]),backgroundColor:C.greyLt,borderRadius:4,datalabels:DL_BAR}
+    ]},options:commonOpts});
+  }
+  if(kpi.liderazgo){
+    const br=branchCols(kpi.liderazgo);
+    const r=rowByLabel(kpi.liderazgo,"% de cumplimiento");
+    const vals=br.map((_,i)=>asPct(r?.vals[i]));
+    makeChart("chLider",{type:"bar",data:{labels:br,datasets:[{label:"% cumplimiento",data:vals,
+      backgroundColor:vals.map(v=>v>=100?C.green:v>=90?C.yellow:C.red),borderRadius:4,
+      datalabels:{...DL_BAR,formatter:v=>v===null?"":fmt(v,0)+"%"}}]},
+      options:{...commonOpts,plugins:{legend:{display:false}},scales:{y:{suggestedMax:115,ticks:{callback:v=>v+"%"}}}}});
+  }
+  if(kpi.residuos){
+    const br=branchCols(kpi.residuos);
+    const r=rowByLabel(kpi.residuos,"cantidad generada");
+    makeChart("chResid",{type:"bar",data:{labels:br,datasets:[{label:"TON",data:br.map((_,i)=>r?.vals[i]),backgroundColor:C.turq,borderRadius:4,datalabels:DL_BAR}]},
+      options:{...commonOpts,plugins:{legend:{display:false}}}});
+  }
+
+  /* --- históricos --- */
+  if(S){
+    const tA=yearSeries(S,"tasa de accidentalidad"), tF=yearSeries(S,"tasa de frecuencia"), tG=yearSeries(S,"tasa de gravedad");
+    if(tA) makeChart("chTasas",{type:"line",data:{labels:tA.years,datasets:[
+      {label:"Accidentalidad",data:tA.vals,borderColor:C.red,backgroundColor:C.red,tension:.3,datalabels:{...DL_LINE,formatter:v=>fmt(v,1)}},
+      {label:"Frecuencia",data:tF?.vals,borderColor:C.blue,backgroundColor:C.blue,tension:.3,datalabels:{...DL_LINE,align:"bottom",formatter:v=>fmt(v,1)}},
+      {label:"Gravedad (eje der.)",data:tG?.vals,borderColor:C.yellow,backgroundColor:C.yellow,tension:.3,yAxisID:"y2",datalabels:{...DL_LINE,color:"#8A6D00",formatter:v=>fmt(v,0)}}
+    ]},options:{...commonOpts,scales:{y:{position:"left"},y2:{position:"right",grid:{drawOnChartArea:false}}}}});
+    const hC=yearSeries(S,"accidentes ctp"), hS2=yearSeries(S,"accidentes stp"), hD=yearSeries(S,"dias perdidos");
+    if(hC) makeChart("chAccHist",{type:"bar",data:{labels:hC.years,datasets:[
+      {label:"CTP",data:hC.vals,backgroundColor:C.red,borderRadius:4,datalabels:DL_BAR},
+      {label:"STP",data:hS2?.vals,backgroundColor:C.forklift,borderRadius:4,datalabels:DL_BAR},
+      {label:"Días perdidos (eje der.)",data:hD?.vals,type:"line",borderColor:C.ink,backgroundColor:C.ink,yAxisID:"y2",tension:.3,datalabels:{...DL_LINE,formatter:v=>fmt(v,0)}}
+    ]},options:{...commonOpts,scales:{y:{position:"left"},y2:{position:"right",grid:{drawOnChartArea:false}}}}});
+  }
+
+  /* --- análisis de siniestralidad --- */
+  const cont=document.getElementById("sinPanels"); cont.innerHTML="";
+  (sin||[]).forEach((t,ti)=>{
+    const id="chSin"+ti;
+    const div=document.createElement("div"); div.className="panel";
+    div.innerHTML=`<h3>${t.title}<\/h3><div class="ch sm"><canvas id="${id}"><\/canvas><\/div>`;
+    cont.appendChild(div);
+    const items=t.items.filter(x=>x.value>0);
+    makeChart(id,{type:"doughnut",data:{labels:items.map(x=>x.label),datasets:[{data:items.map(x=>x.value),backgroundColor:PALETTE,borderWidth:2,borderColor:"#fff",datalabels:DL_DONUT}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:"55%",plugins:{legend:{position:"bottom",labels:{boxWidth:11,font:{size:11}}}}}});
+  });
+
+  /* --- hitos --- */
+  function renderHitos(list,elId){
+    const el=document.getElementById(elId);
+    if(!list||!list.length){ el.innerHTML='<div class="hito-row"><div class="txt empty">Sin registros este mes<\/div><\/div>'; return; }
+    el.innerHTML=list.map(h=>`<div class="hito-row">
+      <div class="suc">${h.code}${SUC_CODES[h.code]?` · ${SUC_CODES[h.code]}`:""}<\/div>
+      <div class="txt ${h.txt?"":"empty"}">${h.txt||"Sin registro"}<\/div><\/div>`).join("");
+  }
+  renderHitos(kpi.hitos.mes,"hitosList");
+  renderHitos(kpi.hitos.foco,"focoList");
+}
+
+/* ---------- mapa de Chile ---------- */
+function branchDetail(branch){
+  const kpi=DATA.kpi; if(!kpi) return [];
+  const rows=[];
+  function add(label,val,suffix=""){ if(val!==null&&val!==undefined) rows.push({k:label,v:val,suffix}); }
+  const prog=asPct(branchVal(kpi.programa,"cumplimiento programa",branch));
+  if(prog!==null) add("Cumplimiento Programa SSOMA",fmt(prog,0)+"%");
+  const lidR=branchVal(kpi.liderazgo,"realizadas",branch), lidP=branchVal(kpi.liderazgo,"programadas",branch);
+  if(lidR!==null) add("Actividades de liderazgo",`${fmt(lidR)} / ${fmt(lidP)}`);
+  const inc=branchVal(kpi.incidentes,"incidentes reportados 2026",branch);
+  if(inc!==null) add("Incidentes reportados 2026",fmt(inc));
+  const hh=branchVal(kpi.capacit,"hh capacit",branch), hhT=branchVal(kpi.capacit,"target",branch);
+  if(hh!==null) add("HH capacitación",hhT!==null?`${fmt(hh)} / ${fmt(hhT)}`:fmt(hh));
+  const vis=branchVal(kpi.visitas,"realizadas",branch);
+  if(vis!==null) add("Visitas SSOMA a clientes",fmt(vis));
+  const insp=asPct(branchVal(kpi.inspec,"resultados de inspec",branch));
+  if(insp!==null) add("Resultado inspecciones",fmt(insp,0)+"%");
+  const acr=branchVal(kpi.acredit,"acreditadas 2026",branch);
+  if(acr!==null) add("Personas acreditadas",fmt(acr));
+  const ton=branchVal(kpi.residuos,"cantidad generada",branch);
+  if(ton!==null) add("Residuos generados",fmt(ton,1)+" TON");
+  const ctp=branchVal(kpi.siniestro,"accidentes ctp",branch), stp=branchVal(kpi.siniestro,"accidentes stp",branch);
+  if(ctp!==null) add("Accidentes CTP / STP",`${fmt(ctp)} / ${fmt(stp)}`);
+  const dot=branchVal(kpi.siniestro,"dotacion promedio",branch);
+  if(dot!==null) add("Dotación promedio",fmt(dot));
+  const veh=branchVal(kpi.vehiculos,"siniestros vehiculos",branch);
+  if(veh!==null) add("Siniestros de vehículos",fmt(veh));
+  return rows;
+}
+function showBranch(branch){
+  document.querySelectorAll("#chileMap .mk").forEach(g=>g.classList.toggle("active",g.dataset.code===branch.code));
+  document.getElementById("dName").textContent=branch.name+(branch.code!=="MTZ"?` · Sucursal ${branch.code}`:" · Casa Matriz");
+  document.getElementById("dHint").textContent="Datos acumulados 2026";
+  const rows=branchDetail(branch);
+  document.getElementById("dGrid").innerHTML = rows.length
+    ? rows.map(r=>`<div class="d-item"><div class="dv">${r.v}<\/div><div class="dk">${r.k}<\/div><\/div>`).join("")
+    : '<div class="d-empty">Sin datos para esta ubicación<\/div>';
+}
+function renderMap(){
+  const svg=document.getElementById("chileMap");
+  /* Proyección: geometría real de Chile continental (GeoJSON proyectado).
+     lat 17.6–55.9 S, lon -75.8 – -66.9, corrección cos(37°) */
+  const LAT0=17.6, SY=580/38.3, SX=SY*0.7986, LON0=-75.8, TOP=20;
+  const px = lon => (lon-LON0)*SX+8;
+  const py = lat => (lat-LAT0)*SY+TOP;
+  const CONT="M99.7,79.0 L104.4,99.9 L113.1,97.8 L114.6,101.6 L110.5,117.3 L97.3,124.8 L97.7,150.0 L95.1,154.9 L98.8,160.8 L90.2,170.2 L82.3,184.4 L78.0,198.2 L79.1,212.9 L71.7,228.5 L77.2,254.6 L80.4,257.4 L80.4,271.3 L73.5,286.1 L73.7,298.7 L64.6,308.6 L64.6,322.5 L68.3,337.3 L61.1,342.8 L57.8,356.3 L55.0,371.8 L57.0,390.3 L52.2,393.4 L55.0,410.8 L60.4,416.6 L56.5,422.9 L62.1,426.0 L63.4,431.7 L58.1,434.5 L59.4,443.4 L55.0,463.5 L48.5,476.4 L50.0,484.1 L46.1,493.7 L36.8,500.3 L37.9,516.4 L42.2,521.9 L50.2,520.9 L50.0,532.2 L55.0,541.1 L84.2,543.1 L95.4,545.5 L84.7,545.4 L78.8,549.1 L67.9,554.6 L66.0,568.7 L60.9,569.1 L47.2,564.1 L33.4,553.6 L18.3,544.9 L14.5,535.3 L18.0,526.5 L11.9,516.4 L10.3,490.6 L15.5,476.0 L28.2,464.3 L9.9,459.9 L21.4,446.5 L25.5,421.4 L39.0,426.7 L45.3,395.3 L37.2,391.3 L33.4,410.2 L25.8,408.1 L29.6,386.4 L33.7,358.3 L39.2,348.0 L35.7,333.2 L34.8,316.2 L39.8,315.7 L47.3,291.2 L55.6,267.0 L60.7,244.4 L58.0,221.7 L61.6,209.2 L60.1,190.5 L67.2,172.0 L69.4,142.8 L73.3,111.3 L77.0,77.4 L76.2,52.7 L73.6,31.3 L79.9,27.5 L83.1,19.7 L89.0,30.0 L90.6,40.9 L97.0,47.3 L93.2,62.0 Z";
+  const TDF="M94.7,550.6 L94.7,584.4 L107.6,584.4 L114.9,584.8 L110.9,590.9 L100.5,595.6 L94.6,595.2 L87.4,593.9 L78.7,589.4 L66.0,587.2 L50.8,578.7 L38.4,570.6 L21.8,553.6 L31.7,556.8 L48.7,566.9 L64.7,572.4 L71.0,565.4 L74.9,555.0 L86.1,548.8 Z";
+
+  /* posiciones de marcadores (geográficas, con leve desplazamiento para Matriz) */
+  const marks=BRANCHES.map(b=>({b, x:px(b.lon)+(b.offset?9:0), y:py(b.lat)+(b.offset?11:0)}));
+  /* etiquetas sin superposición: orden por latitud, separación mínima vertical */
+  const GAP=44, LX=170, ELX=148;
+  const sorted=[...marks].sort((a,c)=>a.y-c.y);
+  let prev=-Infinity;
+  sorted.forEach(m=>{ m.ly=Math.max(m.y, prev+GAP); prev=m.ly; });
+  const over=prev-625; if(over>0) sorted.forEach(m=>m.ly-=over*(m.ly-sorted[0].ly)/(prev-sorted[0].ly||1));
+
+  let html=`<path class="chile-shape" d="${CONT}"/><path class="chile-shape" d="${TDF}"/>`;
+  sorted.forEach(m=>{
+    html+=`<g class="mk" data-code="${m.b.code}">
+      <polyline points="${m.x+8},${m.y} ${ELX},${m.y} ${LX-8},${m.ly} ${LX-2},${m.ly}" fill="none"/>
+      <circle class="halo" cx="${m.x}" cy="${m.y}" r="12"/>
+      <circle class="pt" cx="${m.x}" cy="${m.y}" r="5.5"/>
+      <text x="${LX}" y="${m.ly-1}">${m.b.name}<\/text>
+      <text class="n" x="${LX}" y="${m.ly+13}" id="mkSub_${m.b.code}"><\/text>
+    <\/g>`;
+  });
+  svg.innerHTML=html;
+  BRANCHES.forEach(b=>{
+    const inc=branchVal(DATA.kpi?.incidentes,"incidentes reportados 2026",b);
+    const el=document.getElementById("mkSub_"+b.code);
+    if(el&&inc!==null) el.textContent=`${fmt(inc)} incidentes reportados`;
+  });
+  svg.querySelectorAll(".mk").forEach(g=>{
+    const b=BRANCHES.find(x=>x.code===g.dataset.code);
+    g.addEventListener("mouseenter",()=>showBranch(b));
+    g.addEventListener("click",()=>showBranch(b));
+  });
+}
+
+/* ---------- generador de informe Word (con gráficos) ---------- */
+function canvasPng(id){
+  const cv=document.getElementById(id);
+  if(!cv) return null;
+  const tmp=document.createElement("canvas");
+  tmp.width=cv.width; tmp.height=cv.height;
+  const ctx=tmp.getContext("2d");
+  ctx.fillStyle="#FFFFFF"; ctx.fillRect(0,0,tmp.width,tmp.height);
+  ctx.drawImage(cv,0,0);
+  return tmp.toDataURL("image/png").split(",")[1];
+}
+function wrap76(b64){ return b64.replace(/(.{76})/g,"$1\r\n"); }
+
+function genWord(){
+  const kpi=DATA.kpi, sin=DATA.sin;
+  if(!kpi){ alert("Aún no hay datos cargados."); return; }
+  const mes = DATA.mes || "—";
+  const S=kpi.siniestro; const iT=S? totalIdx(S):-1;
+  function tot(sec,frag){ const r=rowByLabel(sec,frag); return r? r.vals[totalIdx(sec)] : null; }
+  function sVal(frag){ const r=rowByLabel(S,frag); return r&&iT>=0? r.vals[iT]:null; }
+  function pctTxt(sec,frag){ const v=asPct(tot(sec,frag)); return v===null?"—":fmt(v,1)+"%"; }
+
+  let topSuc="";
+  if(kpi.incidentes){
+    const br=branchCols(kpi.incidentes);
+    const r=rowByLabel(kpi.incidentes,"incidentes reportados 2026");
+    if(r){ const pairs=br.map((b,i)=>[b,r.vals[i]??0]).sort((a,b)=>b[1]-a[1]); topSuc=pairs.slice(0,2).map(p=>p[0]).join(" y "); }
+  }
+  const ctp=sVal("accidentes ctp")??0, stp=sVal("accidentes stp")??0, dias=sVal("dias perdidos")??0;
+
+  const kpiItems=[
+    ["Programa de Gestión SSOMA", `Cumplimiento nacional del programa: ${pctTxt(kpi.programa,"cumplimiento programa")} respecto del target. ${asPct(tot(kpi.programa,"cumplimiento programa"))>=100?"Todas las sucursales continúan cumpliendo con sus programas mensuales.":"Revisar sucursales bajo target en el dashboard."}`],
+    ["Actividades de Liderazgo Preventivo", `Se registran ${fmt(tot(kpi.liderazgo,"realizadas"))} actividades de liderazgo acumuladas a nivel nacional, de ${fmt(tot(kpi.liderazgo,"programadas"))} programadas (${pctTxt(kpi.liderazgo,"% de cumplimiento")} de cumplimiento).`],
+    ["Capacitación SSOMA", `A la fecha se acumulan ${fmt(tot(kpi.capacit,"hh capacit"))} HH de capacitación a nivel nacional (target anual: ${fmt(tot(kpi.capacit,"target"))} HH).`],
+    ["Reportabilidad de Incidentes", `Personal continúa reportando incidentes SSOMA: ${fmt(tot(kpi.incidentes,"incidentes reportados 2026"))} acumulados a la fecha.${topSuc?` ${topSuc} lideran la cantidad de reportes realizados.`:""}`],
+    ["Programa de Vigilancia Ambiente y Salud", `Cumplimiento del plan: ${pctTxt(kpi.vigilancia,"promedio cumplimiento")}. Protocolos MINSAL implementados por la Empresa.`],
+    ["Visitas SSOMA a Clientes", `Se acumulan ${fmt(tot(kpi.visitas,"realizadas"))} visitas SSOMA a instalaciones de clientes a nivel nacional (${pctTxt(kpi.visitas,"% de cumplimiento")} de cumplimiento sobre lo programado).`],
+    ["Inspecciones SSOMA", `Promedio nacional de resultados de inspecciones: ${pctTxt(kpi.inspec,"resultados de inspec")}.`],
+    ["Gestión de Residuos Industriales", `Se registran ${fmt(tot(kpi.residuos,"cantidad generada"),1)} TON de residuos generados acumulados a nivel nacional. Tema bajo control operacional y legal.`],
+    ["Acreditación y Certificación Laboral", `A la fecha se han gestionado ${fmt(tot(kpi.acredit,"acreditadas 2026"))} acreditaciones de personal a nivel nacional ante clientes.`],
+    ["Siniestralidad", ctp+stp===0
+      ? `No se registran accidentes CTP ni STP durante el año 2026. Seguimos sumando días sin accidentes.`
+      : `Se registran ${fmt(ctp)} accidentes CTP y ${fmt(stp)} accidentes STP en el año, con ${fmt(dias)} días perdidos. Tasa de accidentalidad: ${fmt(sVal("tasa de accidentalidad"),2)}; frecuencia: ${fmt(sVal("tasa de frecuencia"),2)}; gravedad: ${fmt(sVal("tasa de gravedad"),2)}.`],
+  ];
+
+  /* gráficos del dashboard → imágenes */
+  const chartDefs=[
+    {id:"chIncid",  title:"Incidentes reportados por sucursal · 2026 vs 2025"},
+    {id:"chCapac",  title:"HH de capacitación vs target por sucursal"},
+    {id:"chLider",  title:"% cumplimiento actividades de liderazgo"},
+    {id:"chResid",  title:"Gestión de residuos por sucursal (TON)"},
+    {id:"chTasas",  title:"Tasas de siniestralidad 2021 – 2026"},
+    {id:"chAccHist",title:"Accidentes CTP / STP y días perdidos por año"},
+  ];
+  (DATA.sin||[]).forEach((t,i)=>chartDefs.push({id:"chSin"+i,title:t.title}));
+  const images=[];
+  chartDefs.forEach((c,i)=>{
+    const b64=canvasPng(c.id);
+    if(b64) images.push({name:`chart${i}.png`, title:c.title, b64});
+  });
+
+  function hitosHtml(list){
+    if(!list||!list.filter(h=>h.txt).length) return "<li>Sin registros este mes.<\/li>";
+    return list.filter(h=>h.txt).map(h=>`<li><b>${h.code}${SUC_CODES[h.code]?" ("+SUC_CODES[h.code]+")":""}:<\/b> ${h.txt}<\/li>`).join("");
+  }
+  const today=new Date();
+  const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const fecha=`${MESES[today.getMonth()].charAt(0).toUpperCase()+MESES[today.getMonth()].slice(1)} ${today.getDate()} del ${today.getFullYear()}`;
+
+  const imgsHtml=images.map(im=>`<p style="margin:14pt 0 4pt"><b>${im.title}<\/b><\/p><p><img src="${im.name}" width="600"><\/p>`).join("");
+
+  const bodyHtml=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="es">
+  <head><meta charset="utf-8"><title>Resumen Gestión SSOMA<\/title>
+  <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print<\/w:View><w:Zoom>100<\/w:Zoom><\/w:WordDocument><\/xml><![endif]-->
+  <style>
+    @page{size:21.59cm 27.94cm;margin:2.2cm}
+    body{font-family:Arial,sans-serif;font-size:11pt;color:#1E1E1E;line-height:1.35}
+    h1{font-size:16pt;color:#AA0020;text-align:center;margin:0 0 2pt}
+    .fecha{text-align:center;font-weight:bold;margin:0 0 14pt}
+    h2{font-size:13pt;color:#AA0020;border-bottom:1.5pt solid #AA0020;padding-bottom:2pt;margin:16pt 0 8pt}
+    .kpi-t{text-decoration:underline;font-weight:bold}
+    ol{margin:0 0 0 18pt;padding:0}
+    ol li{margin-bottom:8pt}
+    ul li{margin-bottom:5pt}
+    .firma{margin-top:28pt;font-weight:bold}
+    .placeholder{color:#6B6B6B;font-style:italic}
+    .brandbar{background:#AA0020;color:#fff;padding:8pt 12pt;font-weight:bold;font-size:12pt;margin-bottom:14pt}
+  <\/style><\/head><body>
+  <div class="brandbar">Linde High Lift Chile S.A.<\/div>
+  <h1>Resumen Gestión Nacional SSOMA<\/h1>
+  <p class="fecha">Fecha: a ${mes.toLowerCase()} 2026<\/p>
+
+  <h2>1.0 Resultados KPI´S<\/h2>
+  <ol>${kpiItems.map(([t,txt])=>`<li><span class="kpi-t">${t}<\/span><br>${txt}<\/li>`).join("")}<\/ol>
+
+  <h2>2.0 Avances Proyecto Regularización de Permisos Ambientales<\/h2>
+  <p class="placeholder">[Completar avances del mes por sucursal]<\/p>
+  <p><b>Sucursal Antofagasta:<\/b> <\/p>
+  <p><b>Sucursal Santiago:<\/b> <\/p>
+  <p><b>Sucursal Curicó:<\/b> <\/p>
+  <p><b>Sucursal Concepción:<\/b> <\/p>
+  <p><b>Sucursal Puerto Montt:<\/b> <\/p>
+
+  <h2>3.0 Hitos Relevantes del Mes<\/h2>
+  <ul>${hitosHtml(kpi.hitos.mes)}<\/ul>
+
+  <h2>4.0 Focos de Atención Próximos Meses<\/h2>
+  <ul>${hitosHtml(kpi.hitos.foco)}<\/ul>
+
+  <h2>5.0 Anexo: Gráficos de Gestión<\/h2>
+  ${imgsHtml}
+
+  <p class="firma">Juan Pino Tello<br>Jefe Nacional SSOMA<\/p>
+  <p><b>${fecha}.<\/b><\/p>
+  <\/body><\/html>`;
+
+  /* MHTML: HTML + imágenes PNG en un solo archivo que Word abre con imágenes incluidas */
+  const B="----=_NextPart_SSOMA_LINDE";
+  let mhtml="MIME-Version: 1.0\r\n"
+    +`Content-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n`
+    +`--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Location: documento.htm\r\n\r\n`
+    +bodyHtml+"\r\n\r\n";
+  images.forEach(im=>{
+    mhtml+=`--${B}\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-Location: ${im.name}\r\n\r\n`
+      +wrap76(im.b64)+"\r\n\r\n";
+  });
+  mhtml+=`--${B}--`;
+
+  const blob=new Blob([mhtml],{type:"application/msword"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`Resumen_Gestion_SSOMA_${mes||"mes"}_2026.doc`;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+
+/* ---------- carga ---------- */
+async function fetchCsv(pubUrl, gid){
+  const bust="t="+Date.now();
+  const vias=[];
+  if(SHEET_ID) vias.push({name:"gviz", u:`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&${bust}`});
+  const sep=pubUrl.includes("?")?"&":"?";
+  const target=pubUrl+sep+bust;
+  vias.push({name:"publicación directa", u:target});
+  vias.push({name:"proxy allorigins", u:"https://api.allorigins.win/raw?url="+encodeURIComponent(target)});
+  vias.push({name:"proxy corsproxy", u:"https://corsproxy.io/?url="+encodeURIComponent(target)});
+  const fails=[];
+  for(const v of vias){
+    try{
+      const res=await fetch(v.u,{cache:"no-store"});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const text=await res.text();
+      if(text.trim().startsWith("<")) throw new Error("respuesta HTML, no CSV");
+      return parseCSV(text);
+    }catch(e){ fails.push(v.name+": "+e.message); }
+  }
+  throw new Error(fails.join(" · "));
+}
+async function loadAll(){
+  const err=document.getElementById("err"); err.style.display="none";
+  let kpiRows=null,sinRows=null,live=false,msgs=[];
+  /* Vía Apps Script: si el dashboard corre como aplicación web de Google,
+     lee la planilla directamente (sin CSV publicado, sin CORS, sin caché) */
+  if(typeof google!=="undefined" && google.script && google.script.run){
+    try{
+      const d=await Promise.race([
+        new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>fail(new Error(e&&e.message?e.message:String(e)))).getData()),
+        new Promise((_,fail)=>setTimeout(()=>fail(new Error("el servidor no respondió en 25 segundos")),25000))
+      ]);
+      if(d&&d.kpi){ kpiRows=d.kpi; sinRows=d.sin; live=true; }
+      else msgs.push("Apps Script respondió pero no encontró la hoja «KPI Nacional» — revisa los nombres de las hojas en la planilla.");
+    }catch(e){ msgs.push("Apps Script: "+(e.message||e)); }
+  }else if(API_URL){
+    /* Vía API Apps Script: datos frescos leídos directo de la planilla */
+    try{
+      const res=await fetch(API_URL+"?t="+Date.now());
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const d=await res.json();
+      if(d&&d.kpi){ kpiRows=d.kpi; sinRows=d.sin; live=true; }
+      else msgs.push("La API respondió pero no encontró la hoja «KPI Nacional».");
+    }catch(e){ msgs.push("API de datos: "+(e.message||e)); }
+  }
+  if(!kpiRows && !live){
+    try{
+      const rows=await fetchCsv(URL_KPI, GID_KPI);
+      const test=parseKpiSheet(rows);
+      if(Object.keys(test).length>2){ kpiRows=rows; live=true; }
+      else msgs.push("La fuente de KPI responde pero no contiene las secciones esperadas.");
+    }catch(e){ msgs.push("No se pudo conectar con la fuente de KPI ("+e.message+")."); }
+    try{ sinRows=await fetchCsv(URL_SIN, GID_SIN); }
+    catch(e){ msgs.push("No se pudo conectar con la fuente de Análisis de Siniestralidad ("+e.message+")."); }
+  }
+  if(kpiRows){
+    if(!sinRows) msgs.push("Los gráficos de análisis de siniestralidad no están disponibles en esta carga.");
+    if(msgs.length){ err.innerHTML="<b>Aviso:<\/b> "+msgs.join("<br>"); err.style.display="block"; }
+    render(parseKpiSheet(kpiRows), parseSinSheet(sinRows||[]), "live");
+  }else{
+    /* sin conexión: no se inventan datos; si hubo una carga previa, se conserva en pantalla */
+    msgs.push(DATA.kpi ? "Se mantiene en pantalla la última carga exitosa." : "No hay datos para mostrar todavía.");
+    err.innerHTML="<b>Sin conexión con la planilla:<\/b><br>"+msgs.join("<br>");
+    err.style.display="block";
+    const badge=document.getElementById("srcBadge");
+    badge.className="src-badge fallback";
+    document.getElementById("srcTxt").textContent="Sin conexión";
+  }
+}
+loadAll();
+setInterval(loadAll, 5*60*1000);
+</script>
+</body>
+</html>
