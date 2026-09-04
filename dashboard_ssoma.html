@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard SSOMA · Indicadores · Linde High Lift Chile</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<style>
+  :root{
+    --lmh-red:#AA0020; --lmh-red-dk:#7E0018;
+    --forklift:#CB5023; --lmh-blue:#00558C; --lmh-blue-72:#468CC4;
+    --turquoise:#25A3BA; --green:#77B342; --yellow:#FFC72C;
+    --grey-dk:#6B6B6B; --grey-md:#A1A1A1; --grey-lt:#D2D2D2; --grey-pale:#E9E9E9;
+    --bg:#F4F4F4; --card:#FFFFFF; --ink:#1E1E1E; --muted:#6B6B6B; --line:#E0E0E0;
+    --ok:#77B342; --warn:#E0A400; --bad:#AA0020;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+
+  header{background:linear-gradient(120deg,var(--lmh-red-dk) 0%,var(--lmh-red) 55%,#C40025 100%);color:#fff;padding:18px 28px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;flex-direction:column;gap:2px}
+  .brand h1{font-size:20px;font-weight:600;letter-spacing:.3px}
+  .brand .tag{font-size:11px;text-transform:uppercase;letter-spacing:2px;opacity:.8}
+  .hd-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .period{font-size:13px;background:rgba(255,255,255,.15);padding:6px 14px;border-radius:20px}
+  .src-badge{font-size:11px;padding:5px 12px;border-radius:20px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+  .src-badge.live{background:rgba(119,179,66,.3);color:#D8F0BE}
+  .src-badge.fallback{background:rgba(255,199,44,.28);color:#FFE9A8}
+  .dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  button{cursor:pointer;font-family:inherit}
+  .btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;padding:7px 14px;border-radius:8px;font-size:12.5px;transition:background .15s}
+  .btn:hover{background:rgba(255,255,255,.28)}
+  .last-upd{font-size:11px;opacity:.7}
+
+  main{max-width:1340px;margin:0 auto;padding:22px 28px 60px}
+
+  /* ---------- selector de mes (reemplaza el scoreboard) ---------- */
+  .month-bar{background:var(--card);border:1px solid var(--line);border-radius:12px;border-top:4px solid var(--lmh-red);padding:14px 18px;margin-bottom:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .month-bar .mb-lbl{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;color:var(--muted);font-weight:700;padding-right:6px;border-right:1px solid var(--line)}
+  .month-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--grey-lt);background:#fff;color:var(--grey-dk);padding:7px 16px;border-radius:20px;font-size:13px;font-weight:600;transition:all .15s}
+  .chip:hover{border-color:var(--lmh-blue);color:var(--lmh-blue)}
+  .chip.active{background:var(--lmh-red);border-color:var(--lmh-red);color:#fff;box-shadow:0 2px 8px rgba(170,0,32,.28)}
+  .chip:disabled{opacity:.4;cursor:not-allowed}
+  .mb-view{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .mb-view .vlbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .seg{display:flex;border:1px solid var(--grey-lt);border-radius:8px;overflow:hidden}
+  .seg button{background:#fff;border:none;padding:6px 14px;font-size:12px;font-weight:600;color:var(--grey-dk)}
+  .seg button.active{background:var(--lmh-blue);color:#fff}
+
+  h2.sec{font-size:12px;text-transform:uppercase;letter-spacing:2.2px;color:var(--lmh-red);margin:26px 0 12px;display:flex;align-items:center;gap:10px;font-weight:700}
+  h2.sec::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--lmh-red) 0,var(--grey-pale) 120px)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
+  .card{background:var(--card);border-radius:10px;padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--grey-lt)}
+  .card.c-ok{border-left-color:var(--green)}
+  .card.c-warn{border-left-color:var(--yellow)}
+  .card.c-bad{border-left-color:var(--lmh-red)}
+  .card.c-info{border-left-color:var(--lmh-blue)}
+  .card .name{font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.3;min-height:30px}
+  .card .val{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;color:#1E1E1E}
+  .card .sub{font-size:11.5px;color:var(--muted);margin-top:7px}
+  .v-ok{color:#5D9130!important}.v-warn{color:#B98800!important}.v-bad{color:var(--lmh-red)!important}.v-info{color:var(--lmh-blue)!important}
+
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .panel h3{font-size:13.5px;font-weight:600;margin-bottom:12px;color:#1E1E1E;padding-left:10px;border-left:3px solid var(--lmh-red)}
+  .panel .ch{position:relative;height:290px}
+
+  /* ---------- mapa de Chile ---------- */
+  .map-wrap{display:grid;grid-template-columns:340px 1fr;gap:16px}
+  .map-panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;justify-content:center}
+  .map-panel svg{max-height:560px;width:100%}
+  .chile-shape{fill:#EDEDED;stroke:var(--grey-lt);stroke-width:1}
+  .mk{cursor:pointer}
+  .mk circle.pt{fill:var(--lmh-red);stroke:#fff;stroke-width:2;transition:r .15s}
+  .mk.active circle.pt{fill:var(--lmh-blue)}
+  .mk circle.halo{fill:var(--lmh-red);opacity:.18}
+  .mk.active circle.halo{fill:var(--lmh-blue);opacity:.22}
+  .mk text{font-size:13px;font-weight:600;fill:#1E1E1E}
+  .mk text.n{font-size:10.5px;font-weight:400;fill:var(--muted)}
+  .mk polyline{stroke:var(--grey-lt);stroke-width:1;fill:none}
+  .mk:hover polyline,.mk.active polyline{stroke:var(--grey-md)}
+  .detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .detail h3{font-size:16px;font-weight:700;color:var(--lmh-red);margin-bottom:2px}
+  .detail .hint{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+  .d-item{background:#FAFAFA;border:1px solid var(--grey-pale);border-radius:8px;padding:10px 12px}
+  .d-item .dv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .d-item .dk{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:2px;line-height:1.3}
+  .d-empty{color:var(--grey-md);font-style:italic;padding:30px 0;text-align:center}
+
+  #err{display:none;background:#FBEDEA;border:1px solid #E8C2BB;color:#8C3A34;border-radius:10px;padding:16px 20px;margin-bottom:20px;font-size:13px;line-height:1.6}
+  footer{text-align:center;color:var(--muted);font-size:11.5px;padding:10px 0 30px}
+  @media(max-width:900px){
+    .map-wrap{grid-template-columns:1fr}
+    .map-panel svg{max-height:420px}
+  }
+  @media(max-width:760px){
+    main{padding:16px 14px 50px}
+    .grid2{grid-template-columns:1fr}
+    .mb-view{margin-left:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Linde High Lift Chile S.A.</h1>
+    <span class="tag">SSOMA · Indicadores por Sucursal 2026</span>
+  </div>
+  <div class="hd-right">
+    <span class="period" id="period">—</span>
+    <span class="src-badge fallback" id="srcBadge"><span class="dot"></span><span id="srcTxt">Cargando…</span></span>
+    <span class="last-upd" id="lastUpd"></span>
+    <button class="btn" onclick="loadAll()">↻ Actualizar</button>
+  </div>
+</header>
+
+<main>
+  <div id="err"></div>
+
+  <!-- Selector de mes -->
+  <div class="month-bar">
+    <span class="mb-lbl">Mes</span>
+    <div class="month-chips" id="monthChips"></div>
+    <div class="mb-view">
+      <span class="vlbl">Ver</span>
+      <div class="seg" id="viewSeg">
+        <button data-view="acum" class="active">Acumulado</button>
+        <button data-view="mes">Del mes</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">Resumen nacional por sucursal</h2>
+  <div class="map-wrap">
+    <div class="map-panel"><svg id="chileMap" viewBox="0 0 330 645" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="detail">
+      <h3 id="dName">Sucursales Linde High Lift Chile</h3>
+      <div class="hint" id="dHint">Pasa el cursor sobre una sucursal en el mapa para ver su detalle</div>
+      <div class="d-grid" id="dGrid"><div class="d-empty">Selecciona una sucursal</div></div>
+    </div>
+  </div>
+
+  <h2 class="sec">Indicadores nacionales</h2>
+  <div class="cards" id="kpiCards"></div>
+
+  <h2 class="sec">Comparación por sucursal</h2>
+  <div class="grid2">
+    <div class="panel"><h3>Incidentes reportados por sucursal</h3><div class="ch"><canvas id="chIncid"></canvas></div></div>
+    <div class="panel"><h3>HH de capacitación vs target por sucursal</h3><div class="ch"><canvas id="chCapac"></canvas></div></div>
+    <div class="panel"><h3>% cumplimiento actividades de liderazgo</h3><div class="ch"><canvas id="chLider"></canvas></div></div>
+    <div class="panel"><h3>Gestión de residuos por sucursal (TON)</h3><div class="ch"><canvas id="chResid"></canvas></div></div>
+  </div>
+
+  <h2 class="sec">Evolución mensual · nacional</h2>
+  <div class="grid2">
+    <div class="panel"><h3>% cumplimiento programa y liderazgo</h3><div class="ch"><canvas id="chEvoCump"></canvas></div></div>
+    <div class="panel"><h3>HH de capacitación acumuladas vs target</h3><div class="ch"><canvas id="chEvoHH"></canvas></div></div>
+    <div class="panel"><h3>Incidentes y visitas SSOMA acumulados</h3><div class="ch"><canvas id="chEvoInc"></canvas></div></div>
+    <div class="panel"><h3>Residuos generados acumulados (TON)</h3><div class="ch"><canvas id="chEvoRes"></canvas></div></div>
+  </div>
+
+  <footer>Linde High Lift Chile S.A. · Consolidado Nacional SSOMA · Actualización automática cada 5 minutos · <b>Indicadores v1</b></footer>
+</main>
+
+<script>
+/* ================= CONFIGURACIÓN ================= */
+/* CSV publicado de la hoja de indicadores (Archivo › Compartir › Publicar en la web › CSV) */
+const URL_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRpj3BVVX0HHMRpMletwbKAzm3QnMa_Y5yxpnLc16F1lDKPmSzQnrhI8HlyAm78bpWVHoxGLZqQL3PP/pub?output=csv";
+
+/* Sucursales: orden EXACTO de columnas del CSV + coordenadas para el mapa */
+const BRANCHES = [
+  {name:"Antofagasta",  code:"ANF", idx:0, lat:23.65, lon:-70.40},
+  {name:"Santiago",     code:"SCL", idx:1, lat:33.45, lon:-70.65},
+  {name:"Curicó",       code:"CRC", idx:2, lat:34.98, lon:-71.24},
+  {name:"Concepción",   code:"CCP", idx:3, lat:36.82, lon:-73.05},
+  {name:"Puerto Montt", code:"PMC", idx:4, lat:41.47, lon:-72.94},
+  {name:"Matriz",       code:"MTZ", idx:5, lat:33.45, lon:-70.65, offset:1},
+];
+const NAC_IDX = 6; /* columna NACIONAL */
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+/* Definición de secciones: clave interna + fragmento para reconocer el encabezado */
+const SECTIONS = [
+  {key:"programa",   match:"programa ssoma"},
+  {key:"liderazgo",  match:"actividades de liderazgo"},
+  {key:"incidentes", match:"reportabilidad de incidentes"},
+  {key:"capacit",    match:"capacitaciones"},
+  {key:"visitas",    match:"visitas ssoma"},
+  {key:"vigilancia", match:"vigilancia ambiente"},
+  {key:"inspec",     match:"inspecciones ssoma"},
+  {key:"acredit",    match:"acreditaciones"},
+  {key:"residuos",   match:"gestion de residuos"},
+  {key:"siniestro",  match:"siniestralidad 2026"},
+  {key:"vehiculos",  match:"siniestralidad veh"},
+];
+
+const C = {red:"#AA0020", forklift:"#CB5023", blue:"#00558C", blue72:"#468CC4", turq:"#25A3BA", green:"#77B342", yellow:"#FFC72C", greyLt:"#D2D2D2", ink:"#1E1E1E"};
+
+/* ---------- estado ---------- */
+let DATA = null;          /* modelo parseado */
+let STATE = {month:null, view:"acum", branch:null};
+let charts = {};
+
+/* Chart.js opcional (si el CDN falla, el resto funciona) */
+let CHARTS_OK=true;
+try{
+  Chart.register(ChartDataLabels);
+  Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+  Chart.defaults.color = "#6B6B6B";
+  Chart.defaults.set('plugins.datalabels', {display:false});
+}catch(e){ CHARTS_OK=false; }
+
+window.addEventListener("error",ev=>{
+  const err=document.getElementById("err");
+  if(err){ err.innerHTML="<b>Error interno:<\/b> "+(ev.message||ev.error||"desconocido"); err.style.display="block"; }
+});
+
+/* ---------- utilidades ---------- */
+function norm(s){return String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+/* Números en formato del CSV: coma=miles, punto=decimal, % = valor porcentual (100.0% -> 100) */
+function parseNum(v){
+  if(v===null||v===undefined) return null;
+  let s=String(v).trim(); if(!s||s==="-") return null;
+  s=s.replace(/[%\s$]/g,"").replace(/,/g,"");   /* quita %, espacios, $, y separador de miles */
+  const n=parseFloat(s);
+  return isNaN(n)? null : n;
+}
+function fmt(n,d=0){ return n===null||n===undefined ? "—" : n.toLocaleString("es-CL",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtLbl(n){
+  if(n===null||n===undefined) return "";
+  if(Math.abs(n)>=1000) return n.toLocaleString("es-CL",{maximumFractionDigits:0});
+  return Number.isInteger(n)? String(n) : n.toLocaleString("es-CL",{maximumFractionDigits:1});
+}
+function parseCSV(text){
+  const rows=[]; let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else{ if(c==='"')q=true; else if(c===","){row.push(cur);cur="";} else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";} else if(c!=="\r") cur+=c; }
+  }
+  if(cur||row.length){row.push(cur);rows.push(row);}
+  return rows;
+}
+
+/* ---------- parser de la hoja de indicadores ---------- */
+/* Devuelve: {sections:{key:{title, months:{Mes:{indicadorNorm:{label, vals:[6], nac}}}}}, months:[...]} */
+function parseSheet(rows){
+  const out={sections:{}, monthsSet:new Set()};
+  let curSec=null, curMonth=null;
+  for(const r of rows){
+    const c0=norm(r[0]);
+    /* ¿encabezado de sección? (empieza con "N." ) */
+    if(/^\d+\./.test(c0)){
+      const sec=SECTIONS.find(s=>c0.includes(s.match));
+      if(sec){ curSec=sec.key; out.sections[curSec]={title:String(r[0]).trim(), months:{}}; curMonth=null; }
+      else curSec=null;
+      continue;
+    }
+    if(!curSec) continue;
+    const mesCell=String(r[1]??"").trim();
+    const indCell=String(r[2]??"").trim();
+    if(mesCell==="Mes"||indCell==="Indicador") continue;       /* fila de cabecera de columnas */
+    if(MESES.includes(mesCell)){ curMonth=mesCell; out.monthsSet.add(mesCell); }
+    if(!curMonth||!indCell) continue;
+    const vals=[]; for(let i=0;i<6;i++) vals.push(parseNum(r[3+i]));
+    const nac=parseNum(r[3+NAC_IDX]);
+    out.sections[curSec].months[curMonth] = out.sections[curSec].months[curMonth]||{};
+    out.sections[curSec].months[curMonth][norm(indCell)] = {label:indCell, vals, nac};
+  }
+  out.months = MESES.filter(m=>out.monthsSet.has(m));   /* en orden calendario */
+  return out;
+}
+
+/* ---------- acceso a datos ---------- */
+function sec(key){ return DATA?.sections?.[key]; }
+function monthData(key,month){ return sec(key)?.months?.[month]; }
+/* busca un indicador por fragmento dentro de un mes */
+function ind(key,month,frag){
+  const md=monthData(key,month); if(!md) return null;
+  const f=norm(frag);
+  const k=Object.keys(md).find(k=>k.includes(f));
+  return k? md[k] : null;
+}
+function nacVal(key,month,frag){ const r=ind(key,month,frag); return r? r.nac : null; }
+function brVal(key,month,frag,branchIdx){ const r=ind(key,month,frag); return r? r.vals[branchIdx] : null; }
+/* serie nacional a lo largo de los meses (para evolución) */
+function nacSeries(key,frag){
+  return DATA.months.map(m=>nacVal(key,m,frag));
+}
+
+/* ================= RENDER ================= */
+function renderMonthChips(){
+  const cont=document.getElementById("monthChips");
+  cont.innerHTML = MESES.map(m=>{
+    const has=DATA.months.includes(m);
+    const act=m===STATE.month?" active":"";
+    return `<button class="chip${act}" data-month="${m}" ${has?"":"disabled"}>${m}<\/button>`;
+  }).join("");
+  cont.querySelectorAll(".chip:not(:disabled)").forEach(b=>{
+    b.addEventListener("click",()=>{ STATE.month=b.dataset.month; renderAll(); });
+  });
+}
+
+function renderAll(){
+  renderMonthChips();
+  document.getElementById("period").textContent = (STATE.month||"") + " 2026";
+  renderMap();
+  renderCards();
+  renderBranchCharts();
+  renderEvolution();
+  if(STATE.branch) showBranch(STATE.branch);
+}
+
+/* ---------- tarjetas nacionales ---------- */
+function renderCards(){
+  const m=STATE.month, acum=STATE.view==="acum";
+  const cards=[];
+  const push=(name,val,sub,cls)=>cards.push({name,val,sub:sub||"",cls:cls||"info"});
+
+  /* Programa SSOMA */
+  const prog=nacVal("programa",m,"cumplimiento programa");
+  if(prog!==null) push("Cumplimiento Programa SSOMA", fmt(prog,1)+"%", "Acumulado · target 100%", prog>=100?"ok":prog>=90?"warn":"bad");
+
+  /* Liderazgo */
+  const lidPct=nacVal("liderazgo",m, acum?"% de cumplimiento acumulado":"% de cumplimiento del mes");
+  const lidR=nacVal("liderazgo",m, acum?"realizadas acumuladas":"realizadas del mes");
+  const lidP=nacVal("liderazgo",m, acum?"programadas acumuladas":"programadas del mes");
+  if(lidPct!==null) push("Actividades de liderazgo", fmt(lidPct,1)+"%", `${fmt(lidR)} de ${fmt(lidP)} ${acum?"acum.":"del mes"}`, lidPct>=100?"ok":lidPct>=90?"warn":"bad");
+
+  /* Incidentes */
+  const inc=nacVal("incidentes",m, acum?"acumulados 2026":"reportados del mes");
+  const inc25=nacVal("incidentes",m,"total 2025");
+  if(inc!==null) push("Incidentes reportados", fmt(inc), inc25!==null?`Año 2025: ${fmt(inc25)}`:(acum?"Acumulado 2026":"Del mes"), "info");
+
+  /* Capacitaciones */
+  const hh=nacVal("capacit",m, acum?"hh acumuladas":"hh capacitacion del mes");
+  const tgt=nacVal("capacit",m,"target anual");
+  const avance=nacVal("capacit",m,"% avance");
+  if(hh!==null) push("HH de capacitación", fmt(hh), tgt!==null?`Target ${fmt(tgt)} HH${avance!==null?` (${fmt(avance,1)}%)`:""}`:"", avance===null?"info":avance>=100?"ok":avance>=50?"warn":"bad");
+
+  /* Visitas */
+  const visPct=nacVal("visitas",m, acum?"% de cumplimiento acumulado":"% de cumplimiento del mes");
+  const visR=nacVal("visitas",m, acum?"realizadas acumuladas":"realizadas del mes");
+  if(visPct!==null) push("Visitas SSOMA a clientes", fmt(visPct,1)+"%", `${fmt(visR)} realizadas ${acum?"acum.":"del mes"}`, visPct>=100?"ok":visPct>=90?"warn":"bad");
+
+  /* Vigilancia */
+  const vig=nacVal("vigilancia",m,"promedio cumplimiento");
+  if(vig!==null) push("Vigilancia ambiente y salud", fmt(vig,1)+"%", "Promedio plan SSOMA", vig>=100?"ok":vig>=90?"warn":"bad");
+
+  /* Inspecciones */
+  const insp=nacVal("inspec",m,"promedio resultados");
+  if(insp!==null) push("Inspecciones SSOMA", fmt(insp,1)+"%", "Promedio resultados", insp>=100?"ok":insp>=90?"warn":"bad");
+
+  /* Acreditaciones */
+  const acr=nacVal("acredit",m, acum?"acumuladas 2026":"acreditadas del mes");
+  if(acr!==null) push("Personas acreditadas", fmt(acr), acum?"Acumulado 2026":"Del mes", "info");
+
+  /* Residuos */
+  const res=nacVal("residuos",m, acum?"generado acumulado":"generado del mes");
+  if(res!==null) push("Residuos generados", fmt(res,1)+" TON", acum?"Acumulado nacional":"Del mes", "info");
+
+  /* Siniestralidad */
+  const ctp=nacVal("siniestro",m, acum?"accidentes ctp acumulados":"accidentes ctp del mes");
+  const stp=nacVal("siniestro",m, acum?"accidentes stp acumulados":"accidentes stp del mes");
+  const dias=nacVal("siniestro",m, acum?"dias perdidos acumulados":"dias perdidos del mes");
+  if(ctp!==null||stp!==null){ const tot=(ctp??0)+(stp??0); push("Accidentes CTP + STP", fmt(tot), `CTP ${fmt(ctp)} · STP ${fmt(stp)}`, tot===0?"ok":"bad"); }
+  if(dias!==null) push("Días perdidos", fmt(dias), acum?"Acumulado":"Del mes", dias===0?"ok":"bad");
+
+  /* Tasas (acumuladas del mes seleccionado) */
+  const tAcc=nacVal("siniestro",m,"tasa de accidentalidad");
+  if(tAcc!==null) push("Tasa de accidentalidad", fmt(tAcc,2), "Nacional", tAcc===0?"ok":"warn");
+
+  /* Vehículos */
+  const veh=nacVal("vehiculos",m, acum?"siniestros acumulados":"siniestros del mes");
+  if(veh!==null) push("Siniestros de vehículos", fmt(veh), acum?"Acumulado 2026":"Del mes", veh===0?"ok":"warn");
+
+  document.getElementById("kpiCards").innerHTML = cards.map(c=>`
+    <div class="card c-${c.cls}">
+      <div class="name">${c.name}<\/div>
+      <div class="val v-${c.cls}">${c.val}<\/div>
+      <div class="sub">${c.sub}<\/div>
+    <\/div>`).join("");
+}
+
+/* ---------- gráficos por sucursal (mes seleccionado) ---------- */
+function makeChart(id,cfg){
+  if(!CHARTS_OK) return;
+  try{ if(charts[id]) charts[id].destroy(); charts[id]=new Chart(document.getElementById(id),cfg); }
+  catch(e){ console.error("Gráfico "+id+":",e); }
+}
+const DL_BAR = {display:true,anchor:"end",align:"end",offset:-2,clamp:true,color:"#1E1E1E",font:{size:10,weight:"600"},formatter:fmtLbl};
+const DL_LINE= {display:true,align:"top",offset:4,color:"#1E1E1E",font:{size:10,weight:"600"},formatter:fmtLbl};
+const commonOpts={responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{position:"bottom",labels:{boxWidth:12,font:{size:11}}}}};
+const BR_LABELS = BRANCHES.map(b=>b.name);
+
+function renderBranchCharts(){
+  const m=STATE.month, acum=STATE.view==="acum";
+
+  /* Incidentes por sucursal */
+  const incFrag = acum?"acumulados 2026":"reportados del mes";
+  const incVals = BRANCHES.map(b=>brVal("incidentes",m,incFrag,b.idx));
+  makeChart("chIncid",{type:"bar",data:{labels:BR_LABELS,datasets:[
+    {label:acum?"Acumulados 2026":"Del mes",data:incVals,backgroundColor:C.red,borderRadius:4,datalabels:DL_BAR}
+  ]},options:{...commonOpts,plugins:{legend:{display:false}}}});
+
+  /* HH capacitación vs target */
+  const hhVals=BRANCHES.map(b=>brVal("capacit",m, acum?"hh acumuladas":"hh capacitacion del mes",b.idx));
+  const tgVals=BRANCHES.map(b=>brVal("capacit",m,"target anual",b.idx));
+  makeChart("chCapac",{type:"bar",data:{labels:BR_LABELS,datasets:[
+    {label:acum?"HH acum.":"HH del mes",data:hhVals,backgroundColor:C.blue,borderRadius:4,datalabels:DL_BAR},
+    {label:"Target anual",data:tgVals,backgroundColor:C.greyLt,borderRadius:4,datalabels:DL_BAR}
+  ]},options:commonOpts});
+
+  /* % liderazgo por sucursal */
+  const lidVals=BRANCHES.map(b=>brVal("liderazgo",m, acum?"% de cumplimiento acumulado":"% de cumplimiento del mes",b.idx));
+  makeChart("chLider",{type:"bar",data:{labels:BR_LABELS,datasets:[{label:"% cumplimiento",data:lidVals,
+    backgroundColor:lidVals.map(v=>v>=100?C.green:v>=90?C.yellow:C.red),borderRadius:4,
+    datalabels:{...DL_BAR,formatter:v=>v===null?"":fmt(v,0)+"%"}}]},
+    options:{...commonOpts,plugins:{legend:{display:false}},scales:{y:{suggestedMax:120,ticks:{callback:v=>v+"%"}}}}});
+
+  /* Residuos por sucursal */
+  const resVals=BRANCHES.map(b=>brVal("residuos",m, acum?"generado acumulado":"generado del mes",b.idx));
+  makeChart("chResid",{type:"bar",data:{labels:BR_LABELS,datasets:[{label:"TON",data:resVals,backgroundColor:C.turq,borderRadius:4,datalabels:DL_BAR}]},
+    options:{...commonOpts,plugins:{legend:{display:false}}}});
+}
+
+/* ---------- evolución mensual (nacional) ---------- */
+function renderEvolution(){
+  const labels=DATA.months;
+
+  /* Cumplimiento programa + liderazgo */
+  makeChart("chEvoCump",{type:"line",data:{labels,datasets:[
+    {label:"Programa SSOMA %",data:nacSeries("programa","cumplimiento programa"),borderColor:C.red,backgroundColor:C.red,tension:.3,datalabels:{...DL_LINE,formatter:v=>fmt(v,0)}},
+    {label:"Liderazgo % (acum.)",data:nacSeries("liderazgo","% de cumplimiento acumulado"),borderColor:C.blue,backgroundColor:C.blue,tension:.3,datalabels:{display:false}}
+  ]},options:{...commonOpts,scales:{y:{ticks:{callback:v=>v+"%"}}}}});
+
+  /* HH acumuladas vs target */
+  const hhSerie=nacSeries("capacit","hh acumuladas");
+  const tgSerie=nacSeries("capacit","target anual");
+  makeChart("chEvoHH",{type:"line",data:{labels,datasets:[
+    {label:"HH acumuladas",data:hhSerie,borderColor:C.blue,backgroundColor:C.blue,tension:.3,fill:false,datalabels:{display:false}},
+    {label:"Target anual",data:tgSerie,borderColor:C.greyLt,backgroundColor:C.greyLt,borderDash:[6,4],tension:0,datalabels:{display:false}}
+  ]},options:commonOpts});
+
+  /* Incidentes + visitas acumulados */
+  makeChart("chEvoInc",{type:"line",data:{labels,datasets:[
+    {label:"Incidentes acum.",data:nacSeries("incidentes","acumulados 2026"),borderColor:C.forklift,backgroundColor:C.forklift,tension:.3,datalabels:{...DL_LINE,formatter:v=>fmt(v,0)}},
+    {label:"Visitas acum.",data:nacSeries("visitas","realizadas acumuladas"),borderColor:C.green,backgroundColor:C.green,tension:.3,datalabels:{display:false}}
+  ]},options:commonOpts});
+
+  /* Residuos acumulados */
+  makeChart("chEvoRes",{type:"line",data:{labels,datasets:[
+    {label:"TON acumuladas",data:nacSeries("residuos","generado acumulado"),borderColor:C.turq,backgroundColor:"rgba(37,163,186,.12)",tension:.3,fill:true,datalabels:{...DL_LINE,formatter:v=>fmt(v,1)}}
+  ]},options:{...commonOpts,plugins:{legend:{display:false}}}});
+}
+
+/* ---------- detalle por sucursal ---------- */
+function branchDetail(branch){
+  const m=STATE.month, acum=STATE.view==="acum", idx=branch.idx;
+  const rows=[];
+  const add=(k,v)=>{ if(v!==null&&v!==undefined) rows.push({k,v}); };
+
+  const prog=brVal("programa",m,"cumplimiento programa",idx);
+  if(prog!==null) add("Cumplimiento Programa SSOMA", fmt(prog,0)+"%");
+  const lidR=brVal("liderazgo",m, acum?"realizadas acumuladas":"realizadas del mes",idx);
+  const lidP=brVal("liderazgo",m, acum?"programadas acumuladas":"programadas del mes",idx);
+  if(lidR!==null) add("Actividades de liderazgo", `${fmt(lidR)} / ${fmt(lidP)}`);
+  const inc=brVal("incidentes",m, acum?"acumulados 2026":"reportados del mes",idx);
+  if(inc!==null) add("Incidentes reportados", fmt(inc));
+  const hh=brVal("capacit",m, acum?"hh acumuladas":"hh capacitacion del mes",idx);
+  const tg=brVal("capacit",m,"target anual",idx);
+  if(hh!==null) add("HH capacitación", tg!==null?`${fmt(hh)} / ${fmt(tg)}`:fmt(hh));
+  const vis=brVal("visitas",m, acum?"realizadas acumuladas":"realizadas del mes",idx);
+  if(vis!==null) add("Visitas SSOMA", fmt(vis));
+  const insp=brVal("inspec",m,"promedio resultados",idx);
+  if(insp!==null) add("Inspecciones", fmt(insp,0)+"%");
+  const acr=brVal("acredit",m, acum?"acumuladas 2026":"acreditadas del mes",idx);
+  if(acr!==null) add("Personas acreditadas", fmt(acr));
+  const res=brVal("residuos",m, acum?"generado acumulado":"generado del mes",idx);
+  if(res!==null) add("Residuos generados", fmt(res,1)+" TON");
+  const ctp=brVal("siniestro",m, acum?"accidentes ctp acumulados":"accidentes ctp del mes",idx);
+  const stp=brVal("siniestro",m, acum?"accidentes stp acumulados":"accidentes stp del mes",idx);
+  if(ctp!==null) add("Accidentes CTP / STP", `${fmt(ctp)} / ${fmt(stp)}`);
+  const dot=brVal("siniestro",m,"dotacion promedio",idx);
+  if(dot!==null) add("Dotación promedio", fmt(dot));
+  const veh=brVal("vehiculos",m, acum?"siniestros acumulados":"siniestros del mes",idx);
+  if(veh!==null) add("Siniestros de vehículos", fmt(veh));
+  return rows;
+}
+function showBranch(branch){
+  STATE.branch=branch;
+  document.querySelectorAll("#chileMap .mk").forEach(g=>g.classList.toggle("active",g.dataset.code===branch.code));
+  document.getElementById("dName").textContent=branch.name+(branch.code!=="MTZ"?` · Sucursal ${branch.code}`:" · Casa Matriz");
+  document.getElementById("dHint").textContent=`${STATE.view==="acum"?"Datos acumulados":"Datos del mes"} · ${STATE.month} 2026`;
+  const rows=branchDetail(branch);
+  document.getElementById("dGrid").innerHTML = rows.length
+    ? rows.map(r=>`<div class="d-item"><div class="dv">${r.v}<\/div><div class="dk">${r.k}<\/div><\/div>`).join("")
+    : '<div class="d-empty">Sin datos para esta ubicación<\/div>';
+}
+
+/* ---------- mapa de Chile ---------- */
+function renderMap(){
+  const svg=document.getElementById("chileMap");
+  const LAT0=17.6, SY=580/38.3, SX=SY*0.7986, LON0=-75.8, TOP=20;
+  const px = lon => (lon-LON0)*SX+8;
+  const py = lat => (lat-LAT0)*SY+TOP;
+  const CONT="M99.7,79.0 L104.4,99.9 L113.1,97.8 L114.6,101.6 L110.5,117.3 L97.3,124.8 L97.7,150.0 L95.1,154.9 L98.8,160.8 L90.2,170.2 L82.3,184.4 L78.0,198.2 L79.1,212.9 L71.7,228.5 L77.2,254.6 L80.4,257.4 L80.4,271.3 L73.5,286.1 L73.7,298.7 L64.6,308.6 L64.6,322.5 L68.3,337.3 L61.1,342.8 L57.8,356.3 L55.0,371.8 L57.0,390.3 L52.2,393.4 L55.0,410.8 L60.4,416.6 L56.5,422.9 L62.1,426.0 L63.4,431.7 L58.1,434.5 L59.4,443.4 L55.0,463.5 L48.5,476.4 L50.0,484.1 L46.1,493.7 L36.8,500.3 L37.9,516.4 L42.2,521.9 L50.2,520.9 L50.0,532.2 L55.0,541.1 L84.2,543.1 L95.4,545.5 L84.7,545.4 L78.8,549.1 L67.9,554.6 L66.0,568.7 L60.9,569.1 L47.2,564.1 L33.4,553.6 L18.3,544.9 L14.5,535.3 L18.0,526.5 L11.9,516.4 L10.3,490.6 L15.5,476.0 L28.2,464.3 L9.9,459.9 L21.4,446.5 L25.5,421.4 L39.0,426.7 L45.3,395.3 L37.2,391.3 L33.4,410.2 L25.8,408.1 L29.6,386.4 L33.7,358.3 L39.2,348.0 L35.7,333.2 L34.8,316.2 L39.8,315.7 L47.3,291.2 L55.6,267.0 L60.7,244.4 L58.0,221.7 L61.6,209.2 L60.1,190.5 L67.2,172.0 L69.4,142.8 L73.3,111.3 L77.0,77.4 L76.2,52.7 L73.6,31.3 L79.9,27.5 L83.1,19.7 L89.0,30.0 L90.6,40.9 L97.0,47.3 L93.2,62.0 Z";
+  const TDF="M94.7,550.6 L94.7,584.4 L107.6,584.4 L114.9,584.8 L110.9,590.9 L100.5,595.6 L94.6,595.2 L87.4,593.9 L78.7,589.4 L66.0,587.2 L50.8,578.7 L38.4,570.6 L21.8,553.6 L31.7,556.8 L48.7,566.9 L64.7,572.4 L71.0,565.4 L74.9,555.0 L86.1,548.8 Z";
+
+  const marks=BRANCHES.map(b=>({b, x:px(b.lon)+(b.offset?9:0), y:py(b.lat)+(b.offset?11:0)}));
+  const GAP=44, LX=170, ELX=148;
+  const sorted=[...marks].sort((a,c)=>a.y-c.y);
+  let prev=-Infinity;
+  sorted.forEach(m=>{ m.ly=Math.max(m.y, prev+GAP); prev=m.ly; });
+  const over=prev-625; if(over>0) sorted.forEach(m=>m.ly-=over*(m.ly-sorted[0].ly)/(prev-sorted[0].ly||1));
+
+  let html=`<path class="chile-shape" d="${CONT}"/><path class="chile-shape" d="${TDF}"/>`;
+  sorted.forEach(m=>{
+    html+=`<g class="mk" data-code="${m.b.code}">
+      <polyline points="${m.x+8},${m.y} ${ELX},${m.y} ${LX-8},${m.ly} ${LX-2},${m.ly}" fill="none"/>
+      <circle class="halo" cx="${m.x}" cy="${m.y}" r="12"/>
+      <circle class="pt" cx="${m.x}" cy="${m.y}" r="5.5"/>
+      <text x="${LX}" y="${m.ly-1}">${m.b.name}<\/text>
+      <text class="n" x="${LX}" y="${m.ly+13}" id="mkSub_${m.b.code}"><\/text>
+    <\/g>`;
+  });
+  svg.innerHTML=html;
+
+  /* sub-etiqueta del marcador: incidentes del mes/acum */
+  const acum=STATE.view==="acum";
+  BRANCHES.forEach(b=>{
+    const inc=brVal("incidentes",STATE.month, acum?"acumulados 2026":"reportados del mes", b.idx);
+    const el=document.getElementById("mkSub_"+b.code);
+    if(el&&inc!==null) el.textContent=`${fmt(inc)} incidentes ${acum?"acum.":"mes"}`;
+  });
+  svg.querySelectorAll(".mk").forEach(g=>{
+    const b=BRANCHES.find(x=>x.code===g.dataset.code);
+    g.addEventListener("mouseenter",()=>showBranch(b));
+    g.addEventListener("click",()=>showBranch(b));
+  });
+}
+
+/* ---------- selector Acumulado / Del mes ---------- */
+document.getElementById("viewSeg").querySelectorAll("button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.getElementById("viewSeg").querySelectorAll("button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    STATE.view=b.dataset.view;
+    renderAll();
+  });
+});
+
+/* ================= CARGA ================= */
+async function fetchCsv(pubUrl){
+  const bust="t="+Date.now();
+  const sep=pubUrl.includes("?")?"&":"?";
+  const target=pubUrl+sep+bust;
+  const vias=[
+    {name:"publicación directa", u:target},
+    {name:"proxy allorigins", u:"https://api.allorigins.win/raw?url="+encodeURIComponent(target)},
+    {name:"proxy corsproxy", u:"https://corsproxy.io/?url="+encodeURIComponent(target)},
+  ];
+  const fails=[];
+  for(const v of vias){
+    try{
+      const res=await fetch(v.u,{cache:"no-store"});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const text=await res.text();
+      if(text.trim().startsWith("<")) throw new Error("respuesta HTML, no CSV");
+      return parseCSV(text);
+    }catch(e){ fails.push(v.name+": "+e.message); }
+  }
+  throw new Error(fails.join(" · "));
+}
+
+async function loadAll(){
+  const err=document.getElementById("err"); err.style.display="none";
+  try{
+    const rows=await fetchCsv(URL_CSV);
+    const parsed=parseSheet(rows);
+    if(!parsed.months.length) throw new Error("no se reconocieron meses en la hoja");
+    DATA=parsed;
+    if(!STATE.month || !DATA.months.includes(STATE.month)) STATE.month=DATA.months[DATA.months.length-1];
+    document.getElementById("srcBadge").className="src-badge live";
+    document.getElementById("srcTxt").textContent="En vivo";
+    document.getElementById("lastUpd").textContent="Actualizado "+new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"});
+    renderAll();
+  }catch(e){
+    document.getElementById("srcBadge").className="src-badge fallback";
+    document.getElementById("srcTxt").textContent="Sin conexión";
+    err.innerHTML="<b>Sin conexión con la planilla:<\/b><br>"+(e.message||e)+(DATA?"<br>Se mantiene en pantalla la última carga.":"");
+    err.style.display="block";
+  }
+}
+loadAll();
+setInterval(loadAll, 5*60*1000);
+</script>
+</body>
+</html>
